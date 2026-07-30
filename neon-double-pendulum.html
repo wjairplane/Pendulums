@@ -1,0 +1,1607 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050610">
+  <title>Neon Multi Pendulum</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050610;
+      --panel: rgba(11, 13, 28, 0.72);
+      --panel-strong: rgba(13, 15, 33, 0.9);
+      --line: rgba(210, 222, 255, 0.14);
+      --line-strong: rgba(210, 222, 255, 0.25);
+      --text: #f4f5ff;
+      --muted: #9da3bd;
+      --cyan: #5de7ff;
+      --magenta: #ef6cff;
+      --amber: #ffcb6b;
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    body {
+      font-family:
+        Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+    }
+
+    button,
+    canvas {
+      font: inherit;
+    }
+
+    button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .app-shell {
+      position: relative;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      width: 100%;
+      height: 100svh;
+      min-height: 420px;
+      background:
+        radial-gradient(circle at 78% 12%, rgba(119, 70, 255, 0.08), transparent 30%),
+        var(--bg);
+    }
+
+    .topbar {
+      position: relative;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      min-height: 72px;
+      padding: 14px clamp(18px, 3vw, 38px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(5, 6, 16, 0.76);
+      backdrop-filter: blur(18px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      gap: 13px;
+    }
+
+    .brand-mark {
+      position: relative;
+      flex: 0 0 auto;
+      width: 36px;
+      height: 36px;
+      border: 1px solid rgba(93, 231, 255, 0.42);
+      border-radius: 50%;
+      box-shadow:
+        inset 0 0 16px rgba(93, 231, 255, 0.08),
+        0 0 22px rgba(93, 231, 255, 0.1);
+    }
+
+    .brand-mark::before {
+      position: absolute;
+      top: 7px;
+      left: 50%;
+      width: 1px;
+      height: 13px;
+      content: "";
+      background: rgba(244, 245, 255, 0.72);
+      transform: translateX(-50%) rotate(-29deg);
+      transform-origin: top center;
+    }
+
+    .brand-mark::after {
+      position: absolute;
+      right: 7px;
+      bottom: 6px;
+      width: 7px;
+      height: 7px;
+      content: "";
+      border-radius: 50%;
+      background: var(--magenta);
+      box-shadow: 0 0 13px var(--magenta);
+    }
+
+    .brand-copy {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand-kicker {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: 0.2em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .brand-title {
+      margin: 0;
+      overflow: hidden;
+      font-size: clamp(15px, 1.4vw, 18px);
+      font-weight: 580;
+      letter-spacing: 0.025em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .status {
+      display: inline-flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 9px;
+      min-height: 34px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      transition: background-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .app-shell[data-mode="running"] .status-dot {
+      background: var(--magenta);
+      box-shadow: 0 0 12px var(--magenta);
+      animation: status-pulse 1.8s ease-in-out infinite;
+    }
+
+    .app-shell[data-mode="stopped"] .status-dot {
+      background: var(--amber);
+      box-shadow: 0 0 10px rgba(255, 203, 107, 0.7);
+    }
+
+    @keyframes status-pulse {
+      0%,
+      100% {
+        opacity: 0.62;
+        transform: scale(0.9);
+      }
+      50% {
+        opacity: 1;
+        transform: scale(1.1);
+      }
+    }
+
+    .stage {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      isolation: isolate;
+      background:
+        radial-gradient(circle at 50% 44%, rgba(55, 32, 107, 0.1), transparent 42%),
+        #050610;
+    }
+
+    .canvas-mount {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+    }
+
+    .canvas-mount canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .app-shell[data-mode="setup"] .canvas-mount canvas,
+    .app-shell[data-mode="stopped"] .canvas-mount canvas {
+      cursor: grab;
+    }
+
+    body.is-dragging .canvas-mount canvas {
+      cursor: grabbing;
+    }
+
+    .canvas-mount canvas:focus-visible {
+      outline: 2px solid rgba(93, 231, 255, 0.88);
+      outline-offset: -5px;
+    }
+
+    .instruction {
+      position: absolute;
+      z-index: 2;
+      top: clamp(14px, 2.5vh, 24px);
+      left: 50%;
+      display: grid;
+      justify-items: center;
+      width: min(calc(100% - 34px), 440px);
+      padding: 11px 18px 12px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(9, 10, 23, 0.58);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
+      text-align: center;
+      pointer-events: none;
+      transform: translateX(-50%);
+      backdrop-filter: blur(12px);
+      transition: opacity 220ms ease, border-color 220ms ease;
+    }
+
+    .app-shell[data-mode="running"] .instruction {
+      border-color: rgba(239, 108, 255, 0.16);
+      opacity: 0.64;
+    }
+
+    .instruction-kicker {
+      margin: 0 0 3px;
+      color: var(--cyan);
+      font-size: 9px;
+      font-weight: 750;
+      letter-spacing: 0.19em;
+      text-transform: uppercase;
+    }
+
+    .app-shell[data-mode="running"] .instruction-kicker {
+      color: #f09cff;
+    }
+
+    .app-shell[data-mode="stopped"] .instruction-kicker {
+      color: var(--amber);
+    }
+
+    .instruction-main {
+      margin: 0;
+      color: var(--text);
+      font-size: clamp(12px, 1.5vw, 14px);
+      font-weight: 560;
+      letter-spacing: 0.005em;
+    }
+
+    .instruction-sub {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.01em;
+    }
+
+    .control-dock {
+      position: absolute;
+      z-index: 3;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      display: grid;
+      grid-template-columns: minmax(190px, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      width: min(calc(100% - 34px), 620px);
+      padding: 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      background: var(--panel-strong);
+      box-shadow:
+        0 16px 46px rgba(0, 0, 0, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.035);
+      transform: translateX(-50%);
+      backdrop-filter: blur(18px);
+    }
+
+    .setup-controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      align-items: end;
+      gap: 18px;
+      min-width: 0;
+      padding: 1px 7px 0;
+      transition: opacity 160ms ease;
+    }
+
+    .app-shell[data-mode="running"] .setup-controls {
+      opacity: 0.48;
+    }
+
+    .range-control {
+      display: grid;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .range-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .range-label {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 730;
+      letter-spacing: 0.14em;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .range-value {
+      flex: 0 0 auto;
+      min-width: 46px;
+      color: var(--text);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+      letter-spacing: 0.025em;
+      text-align: right;
+    }
+
+    .range-control input[type="range"] {
+      width: 100%;
+      height: 18px;
+      margin: 0;
+      padding: 0;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      accent-color: var(--cyan);
+    }
+
+    .range-control input[type="range"]:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 4px;
+      border-radius: 999px;
+    }
+
+    .range-control input[type="range"]:disabled {
+      cursor: not-allowed;
+    }
+
+    .range-control input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      border-radius: 999px;
+      background:
+        linear-gradient(90deg, rgba(93, 231, 255, 0.38), rgba(239, 108, 255, 0.3)),
+        rgba(255, 255, 255, 0.06);
+    }
+
+    .range-control input[type="range"]::-webkit-slider-thumb {
+      width: 16px;
+      height: 16px;
+      margin-top: -7px;
+      border: 2px solid #dffbff;
+      border-radius: 50%;
+      appearance: none;
+      background: var(--cyan);
+      box-shadow: 0 0 12px rgba(93, 231, 255, 0.58);
+    }
+
+    .range-control input[type="range"]::-moz-range-track {
+      height: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      border-radius: 999px;
+      background:
+        linear-gradient(90deg, rgba(93, 231, 255, 0.38), rgba(239, 108, 255, 0.3)),
+        rgba(255, 255, 255, 0.06);
+    }
+
+    .range-control input[type="range"]::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 2px solid #dffbff;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px rgba(93, 231, 255, 0.58);
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .control-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      min-width: 126px;
+      min-height: 50px;
+      margin: 0;
+      padding: 0 11px 0 14px;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: 0.025em;
+      line-height: 1;
+      cursor: pointer;
+      transition:
+        transform 150ms ease,
+        border-color 150ms ease,
+        background-color 150ms ease,
+        opacity 150ms ease;
+    }
+
+    .control-button:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.095);
+      transform: translateY(-1px);
+    }
+
+    .control-button:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .control-button:focus-visible {
+      outline: 2px solid var(--cyan);
+      outline-offset: 3px;
+    }
+
+    .control-button:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
+    }
+
+    .control-button.primary {
+      border-color: rgba(93, 231, 255, 0.24);
+      background:
+        linear-gradient(135deg, rgba(93, 231, 255, 0.2), rgba(160, 93, 255, 0.17)),
+        rgba(255, 255, 255, 0.055);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    .control-button kbd {
+      min-width: 48px;
+      padding: 5px 7px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom-color: rgba(255, 255, 255, 0.2);
+      border-radius: 7px;
+      background: rgba(0, 0, 0, 0.24);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 720;
+      letter-spacing: 0.055em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .control-button.stop kbd {
+      min-width: 72px;
+    }
+
+    @media (max-width: 760px) {
+      .control-dock {
+        grid-template-columns: 1fr;
+        gap: 9px;
+        width: calc(100% - 24px);
+        max-width: 520px;
+        bottom: max(12px, env(safe-area-inset-bottom));
+      }
+
+      .setup-controls {
+        width: 100%;
+        padding-inline: 5px;
+      }
+
+      .action-row {
+        width: 100%;
+      }
+
+      .control-button {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 46px;
+      }
+    }
+
+    .dependency-error {
+      position: absolute;
+      z-index: 6;
+      top: 50%;
+      left: 50%;
+      width: min(calc(100% - 40px), 460px);
+      padding: 22px;
+      border: 1px solid rgba(255, 203, 107, 0.35);
+      border-radius: 16px;
+      background: rgba(19, 15, 22, 0.94);
+      color: var(--text);
+      text-align: center;
+      transform: translate(-50%, -50%);
+    }
+
+    .dependency-error strong {
+      display: block;
+      margin-bottom: 7px;
+      color: var(--amber);
+    }
+
+    .dependency-error span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 620px) {
+      .topbar {
+        min-height: 64px;
+        padding: 11px 15px;
+      }
+
+      .brand {
+        gap: 10px;
+      }
+
+      .brand-mark {
+        width: 32px;
+        height: 32px;
+      }
+
+      .brand-kicker {
+        display: none;
+      }
+
+      .status {
+        min-height: 30px;
+        padding: 7px 10px;
+        font-size: 9px;
+      }
+
+      .instruction {
+        width: min(calc(100% - 24px), 390px);
+        padding: 9px 13px 10px;
+      }
+
+      .control-dock {
+        max-width: 390px;
+      }
+
+      .setup-controls {
+        gap: 14px;
+      }
+
+      .control-button {
+        padding: 0 10px;
+        gap: 8px;
+      }
+
+      .control-button kbd {
+        min-width: 43px;
+        padding-inline: 5px;
+      }
+
+      .control-button.stop kbd {
+        min-width: 61px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .brand-title {
+        max-width: 145px;
+        font-size: 14px;
+      }
+
+      .status {
+        padding-inline: 8px;
+        letter-spacing: 0.1em;
+      }
+
+      .setup-controls {
+        grid-template-columns: 1fr;
+        gap: 7px;
+      }
+
+      .range-control {
+        gap: 3px;
+      }
+
+      .control-button {
+        font-size: 11px;
+      }
+
+      .control-button kbd {
+        display: none;
+      }
+    }
+
+    @media (max-height: 580px) {
+      .topbar {
+        min-height: 58px;
+        padding-block: 9px;
+      }
+
+      .instruction {
+        top: 9px;
+        padding-block: 7px 8px;
+      }
+
+      .instruction-sub {
+        display: none;
+      }
+
+      .control-dock {
+        bottom: 9px;
+        gap: 6px;
+        padding: 7px;
+      }
+
+      .range-control {
+        gap: 4px;
+      }
+
+      .control-button {
+        min-height: 42px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell" data-mode="setup">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-copy">
+          <span class="brand-kicker">Chaos study / 01</span>
+          <h1 class="brand-title">Neon Multi Pendulum</h1>
+        </div>
+      </div>
+
+      <div class="status" role="status" aria-live="polite" aria-atomic="true">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="statusLabel">Positioning</span>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <div class="canvas-mount" id="canvasMount"></div>
+
+      <section class="instruction" id="instructionPanel" aria-label="Current instructions">
+        <p class="instruction-kicker" id="instructionKicker">Set the release</p>
+        <p class="instruction-main" id="instructionMain">Drag any bob to set its angle and spacing.</p>
+        <p class="instruction-sub" id="instructionSub">Press Enter when you are ready to let go.</p>
+      </section>
+
+      <div class="control-dock" aria-label="Simulation controls">
+        <div class="setup-controls" aria-label="Pendulum setup">
+          <label class="range-control" for="bobCountSlider">
+            <span class="range-heading">
+              <span class="range-label">Bobs</span>
+              <output class="range-value" id="bobCountValue" for="bobCountSlider">2</output>
+            </span>
+            <input
+              id="bobCountSlider"
+              type="range"
+              min="2"
+              max="8"
+              step="1"
+              value="2"
+              aria-label="Number of bobs"
+            >
+          </label>
+
+        </div>
+
+        <div class="action-row">
+          <button
+            class="control-button primary"
+            id="startButton"
+            type="button"
+            aria-keyshortcuts="Enter"
+          >
+            <span>Release</span>
+            <kbd aria-hidden="true">Enter</kbd>
+          </button>
+          <button
+            class="control-button stop"
+            id="stopButton"
+            type="button"
+            aria-keyshortcuts="Backspace"
+            disabled
+          >
+            <span>Stop</span>
+            <kbd aria-hidden="true">Backspace</kbd>
+          </button>
+        </div>
+      </div>
+
+      <div class="dependency-error" id="dependencyError" role="alert" hidden>
+        <strong>p5.js could not be loaded.</strong>
+        <span>Check your connection, then refresh the page to start the simulation.</span>
+      </div>
+
+      <noscript>
+        <div class="dependency-error">
+          <strong>JavaScript is required.</strong>
+          <span>Enable JavaScript to run this pendulum simulation.</span>
+        </div>
+      </noscript>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const P5_SOURCES = [
+        "https://cdn.jsdelivr.net/npm/p5@2.3.1/lib/p5.min.js",
+        "https://unpkg.com/p5@2.3.1/lib/p5.min.js"
+      ];
+
+      const appShell = document.getElementById("appShell");
+      const stage = document.getElementById("stage");
+      const canvasMount = document.getElementById("canvasMount");
+      const instructionPanel = document.getElementById("instructionPanel");
+      const controlDock = document.querySelector(".control-dock");
+      const statusLabel = document.getElementById("statusLabel");
+      const instructionKicker = document.getElementById("instructionKicker");
+      const instructionMain = document.getElementById("instructionMain");
+      const instructionSub = document.getElementById("instructionSub");
+      const bobCountSlider = document.getElementById("bobCountSlider");
+      const bobCountValue = document.getElementById("bobCountValue");
+      const startButton = document.getElementById("startButton");
+      const stopButton = document.getElementById("stopButton");
+      const dependencyError = document.getElementById("dependencyError");
+
+      function loadScript(source) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = source;
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+      }
+
+      async function loadP5() {
+        for (const source of P5_SOURCES) {
+          try {
+            await loadScript(source);
+            if (window.p5) {
+              return true;
+            }
+          } catch {
+            // Try the next pinned CDN.
+          }
+        }
+        return false;
+      }
+
+      function showDependencyError() {
+        dependencyError.hidden = false;
+        statusLabel.textContent = "Unavailable";
+        bobCountSlider.disabled = true;
+        startButton.disabled = true;
+        stopButton.disabled = true;
+      }
+
+      loadP5().then((ready) => {
+        if (!ready) {
+          showDependencyError();
+          return;
+        }
+        startSketch();
+      });
+
+      function startSketch() {
+        const sketch = (p) => {
+          const GRAVITY = 9.81;
+          const FIXED_STEP = 1 / 240;
+          const TRAIL_RATE = 72;
+          const MAX_TRAIL_POINTS = 1500;
+          const MIN_BOBS = 2;
+          const MAX_BOBS = 8;
+          const MIN_LINK_LENGTH = 0.35;
+          const MAX_LINK_LENGTH = 1.45;
+          const DEFAULT_LINK_LENGTH = 1;
+          const DEFAULT_ANGLES = [2.12, 1.31, 1.75, 1.15, 2.05, 1.4, 1.85, 1.08];
+
+          let mode = "setup";
+          let bobCount = Number(bobCountSlider.value);
+          let angleMemory = DEFAULT_ANGLES.slice();
+          let linkLengthMemory = new Array(MAX_BOBS).fill(DEFAULT_LINK_LENGTH);
+          let motion = makeMotion(angleMemory.slice(0, bobCount));
+          let simulationTime = 0;
+          let accumulator = 0;
+          let trailClock = 0;
+          let trail = [];
+          let canvas;
+          let resizeObserver;
+          let dragIndex = -1;
+          let activePointer = null;
+          let selectedIndex = bobCount - 1;
+
+          const camera = {
+            x: 0,
+            y: 0,
+            scale: 1,
+            radius: 1
+          };
+
+          const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+          const stars = makeStars(84);
+
+          p.setup = () => {
+            p.pixelDensity(Math.min(window.devicePixelRatio || 1, 2));
+            const bounds = canvasMount.getBoundingClientRect();
+            canvas = p.createCanvas(
+              Math.max(1, Math.floor(bounds.width)),
+              Math.max(1, Math.floor(bounds.height))
+            );
+            canvas.parent(canvasMount);
+            canvas.elt.setAttribute("tabindex", "0");
+            canvas.elt.setAttribute("role", "img");
+            canvas.elt.setAttribute(
+              "aria-label",
+              "Interactive multi-link pendulum. While stopped, choose two to eight bobs and drag any numbered bob to change its angle and link distance independently. Press Enter to start and Backspace to stop."
+            );
+            canvas.elt.setAttribute("aria-keyshortcuts", "Enter Backspace");
+
+            p.colorMode(p.HSB, 360, 100, 100, 100);
+            p.strokeCap(p.ROUND);
+            p.strokeJoin(p.ROUND);
+            p.frameRate(60);
+            updateControlValues();
+            updateCamera();
+            bindInteractions();
+            setMode("setup");
+
+            resizeObserver = new ResizeObserver(resizeCanvasToMount);
+            resizeObserver.observe(canvasMount);
+            resizeObserver.observe(controlDock);
+            resizeObserver.observe(instructionPanel);
+
+            window.__pendulumDebug = {
+              getSnapshot: () => {
+                const positions = getPositions(motion);
+                const last = positions[positions.length - 1];
+                return {
+                  mode,
+                  bobCount,
+                  linkLengths: Array.from({ length: bobCount }, (_, index) =>
+                    linkLengthAt(index)
+                  ),
+                  angles: motion.slice(0, bobCount),
+                  velocities: motion.slice(bobCount),
+                  bottomX: last.x,
+                  bottomY: last.y,
+                  trailPoints: trail.length,
+                  canvasWidth: p.width,
+                  canvasHeight: p.height
+                };
+              },
+              start: startMotion,
+              stop: stopMotion,
+              setBobCount: configureBobCount
+            };
+          };
+
+          p.draw = () => {
+            if (mode === "running") {
+              advancePhysics();
+            }
+            drawBackground();
+            drawScene();
+          };
+
+          function setMode(nextMode) {
+            mode = nextMode;
+            appShell.dataset.mode = mode;
+
+            const copy = {
+              setup: {
+                status: "Positioning",
+                kicker: "Set the release",
+                main: "Drag any bob to set its angle and spacing.",
+                sub: "Press Enter when you are ready to let go."
+              },
+              running: {
+                status: "Running",
+                kicker: "In motion",
+                main: `Bob ${bobCount} is drawing a changing neon path.`,
+                sub: "Press Backspace to stop and unlock the setup."
+              },
+              stopped: {
+                status: "Stopped",
+                kicker: "Motion stopped",
+                main: "Drag any bob to change that link independently.",
+                sub: "Press Enter to clear the trail and restart."
+              }
+            }[mode];
+
+            statusLabel.textContent = copy.status;
+            instructionKicker.textContent = copy.kicker;
+            instructionMain.textContent = copy.main;
+            instructionSub.textContent = copy.sub;
+            bobCountSlider.disabled = mode === "running";
+            startButton.disabled = mode === "running";
+            stopButton.disabled = mode !== "running";
+            updateCanvasLabel();
+          }
+
+          function makeMotion(angles) {
+            return [...angles, ...new Array(angles.length).fill(0)];
+          }
+
+          function cacheAngles() {
+            for (let index = 0; index < bobCount; index += 1) {
+              angleMemory[index] = motion[index];
+            }
+          }
+
+          function zeroVelocities() {
+            for (let index = 0; index < bobCount; index += 1) {
+              motion[bobCount + index] = 0;
+            }
+          }
+
+          function updateControlValues() {
+            bobCountSlider.value = String(bobCount);
+            bobCountValue.value = String(bobCount);
+            bobCountValue.textContent = String(bobCount);
+          }
+
+          function updateCanvasLabel() {
+            if (!canvas) {
+              return;
+            }
+            canvas.elt.setAttribute(
+              "aria-label",
+              `Interactive ${bobCount}-bob pendulum. While stopped, drag any numbered bob to change its incoming link angle and distance independently. Press Enter to start and Backspace to stop.`
+            );
+          }
+
+          function configureBobCount(value) {
+            if (mode === "running") {
+              bobCountSlider.value = String(bobCount);
+              return;
+            }
+
+            const nextCount = Math.max(
+              MIN_BOBS,
+              Math.min(MAX_BOBS, Math.round(Number(value)))
+            );
+            endDrag();
+            cacheAngles();
+            bobCount = nextCount;
+            motion = makeMotion(angleMemory.slice(0, bobCount));
+            selectedIndex = Math.min(selectedIndex, bobCount - 1);
+            accumulator = 0;
+            trailClock = 0;
+            trail = [];
+            updateControlValues();
+            updateCamera();
+            setMode(mode);
+          }
+
+          function startMotion() {
+            if (mode === "running") {
+              return;
+            }
+            endDrag();
+            zeroVelocities();
+            simulationTime = 0;
+            accumulator = 0;
+            trailClock = 0;
+            trail = [];
+            addTrailPoint();
+            setMode("running");
+          }
+
+          function stopMotion() {
+            if (mode !== "running") {
+              return;
+            }
+            zeroVelocities();
+            cacheAngles();
+            accumulator = 0;
+            setMode("stopped");
+          }
+
+          function linkLengthAt(index) {
+            return linkLengthMemory[index];
+          }
+
+          function derivatives(state) {
+            const matrix = Array.from({ length: bobCount }, () =>
+              new Array(bobCount).fill(0)
+            );
+            const rightHandSide = new Array(bobCount).fill(0);
+            const result = new Array(bobCount * 2).fill(0);
+
+            for (let row = 0; row < bobCount; row += 1) {
+              const thetaRow = state[row];
+              const rowLength = linkLengthAt(row);
+              const tailMass = bobCount - row;
+              result[row] = state[bobCount + row];
+              rightHandSide[row] =
+                -tailMass * GRAVITY * rowLength * Math.sin(thetaRow);
+
+              for (let column = 0; column < bobCount; column += 1) {
+                const thetaColumn = state[column];
+                const omegaColumn = state[bobCount + column];
+                const sharedMass = bobCount - Math.max(row, column);
+                const coupling =
+                  rowLength * linkLengthAt(column) * sharedMass;
+                const angleDifference = thetaRow - thetaColumn;
+
+                matrix[row][column] = coupling * Math.cos(angleDifference);
+                rightHandSide[row] -=
+                  coupling *
+                  Math.sin(angleDifference) *
+                  omegaColumn *
+                  omegaColumn;
+              }
+            }
+
+            const accelerations = solvePositiveDefinite(matrix, rightHandSide);
+            for (let index = 0; index < bobCount; index += 1) {
+              result[bobCount + index] = accelerations[index];
+            }
+            return result;
+          }
+
+          function solvePositiveDefinite(matrix, rightHandSide) {
+            const size = rightHandSide.length;
+            const lower = Array.from({ length: size }, () =>
+              new Array(size).fill(0)
+            );
+
+            for (let row = 0; row < size; row += 1) {
+              for (let column = 0; column <= row; column += 1) {
+                let value = matrix[row][column];
+                for (let inner = 0; inner < column; inner += 1) {
+                  value -= lower[row][inner] * lower[column][inner];
+                }
+
+                if (row === column) {
+                  lower[row][column] = Math.sqrt(Math.max(value, 1e-12));
+                } else {
+                  lower[row][column] = value / lower[column][column];
+                }
+              }
+            }
+
+            const intermediate = new Array(size).fill(0);
+            for (let row = 0; row < size; row += 1) {
+              let value = rightHandSide[row];
+              for (let column = 0; column < row; column += 1) {
+                value -= lower[row][column] * intermediate[column];
+              }
+              intermediate[row] = value / lower[row][row];
+            }
+
+            const solution = new Array(size).fill(0);
+            for (let row = size - 1; row >= 0; row -= 1) {
+              let value = intermediate[row];
+              for (let column = row + 1; column < size; column += 1) {
+                value -= lower[column][row] * solution[column];
+              }
+              solution[row] = value / lower[row][row];
+            }
+            return solution;
+          }
+
+          function addScaled(base, delta, amount) {
+            return base.map((value, index) => value + delta[index] * amount);
+          }
+
+          function rk4Step(state, dt) {
+            const k1 = derivatives(state);
+            const k2 = derivatives(addScaled(state, k1, dt / 2));
+            const k3 = derivatives(addScaled(state, k2, dt / 2));
+            const k4 = derivatives(addScaled(state, k3, dt));
+
+            const next = state.map(
+              (value, index) =>
+                value +
+                (dt / 6) *
+                  (k1[index] + 2 * k2[index] + 2 * k3[index] + k4[index])
+            );
+
+            for (let index = 0; index < bobCount; index += 1) {
+              next[index] = wrapAngle(next[index]);
+            }
+            return next;
+          }
+
+          function advancePhysics() {
+            const frameSeconds = Math.min(p.deltaTime / 1000, 0.04);
+            accumulator += frameSeconds;
+            let steps = 0;
+
+            while (accumulator >= FIXED_STEP && steps < 12) {
+              motion = rk4Step(motion, FIXED_STEP);
+              simulationTime += FIXED_STEP;
+              trailClock += FIXED_STEP;
+
+              if (trailClock >= 1 / TRAIL_RATE) {
+                trailClock -= 1 / TRAIL_RATE;
+                addTrailPoint();
+              }
+
+              accumulator -= FIXED_STEP;
+              steps += 1;
+            }
+
+            if (steps === 12) {
+              accumulator = 0;
+            }
+          }
+
+          function addTrailPoint() {
+            const positions = getPositions(motion);
+            const last = positions[positions.length - 1];
+            trail.push({
+              x: last.x,
+              y: last.y,
+              hue: hueAt(simulationTime)
+            });
+            if (trail.length > MAX_TRAIL_POINTS) {
+              trail.splice(0, trail.length - MAX_TRAIL_POINTS);
+            }
+          }
+
+          function hueAt(time) {
+            const rate = prefersReducedMotion.matches ? 7 : 14;
+            return (278 + time * rate) % 360;
+          }
+
+          function getPositions(state) {
+            const positions = [];
+            let x = 0;
+            let y = 0;
+
+            for (let index = 0; index < bobCount; index += 1) {
+              const length = linkLengthAt(index);
+              x += length * Math.sin(state[index]);
+              y += length * Math.cos(state[index]);
+              positions.push({ x, y });
+            }
+            return positions;
+          }
+
+          function drawBackground() {
+            const context = p.drawingContext;
+            context.save();
+            context.fillStyle = "#050610";
+            context.fillRect(0, 0, p.width, p.height);
+
+            const glow = context.createRadialGradient(
+              camera.x,
+              camera.y,
+              0,
+              camera.x,
+              camera.y,
+              Math.max(p.width, p.height) * 0.68
+            );
+            glow.addColorStop(0, "rgba(46, 30, 92, 0.18)");
+            glow.addColorStop(0.45, "rgba(16, 18, 39, 0.08)");
+            glow.addColorStop(1, "rgba(0, 0, 0, 0.3)");
+            context.fillStyle = glow;
+            context.fillRect(0, 0, p.width, p.height);
+            context.restore();
+
+            p.noStroke();
+            for (const star of stars) {
+              p.fill(218, 30, 88, star.alpha);
+              p.circle(star.u * p.width, star.v * p.height, star.size);
+            }
+          }
+
+          function drawScene() {
+            drawGuide();
+            drawTrail();
+
+            const positions = getPositions(motion);
+            const pivot = { x: camera.x, y: camera.y };
+            const bobs = positions.map((position) =>
+              worldToScreen(position.x, position.y)
+            );
+            const previewHue =
+              mode === "running"
+                ? hueAt(simulationTime)
+                : (278 + (prefersReducedMotion.matches ? 0 : p.millis() * 0.006)) % 360;
+
+            drawRods(pivot, bobs);
+            drawPivot(pivot.x, pivot.y);
+            for (let index = 0; index < bobs.length; index += 1) {
+              const isLast = index === bobs.length - 1;
+              const hue = isLast ? previewHue : 190 + Math.min(index * 7, 42);
+              drawBob(
+                bobs[index].x,
+                bobs[index].y,
+                bobRadiusFor(index),
+                hue,
+                String(index + 1),
+                selectedIndex === index
+              );
+            }
+          }
+
+          function drawGuide() {
+            p.push();
+            p.noFill();
+            p.strokeWeight(1);
+            let cumulativeReach = 0;
+            for (let index = 1; index <= bobCount; index += 1) {
+              const alpha = index === bobCount ? 7 : 3.6;
+              cumulativeReach += linkLengthAt(index - 1);
+              p.stroke(218, 18, 84, alpha);
+              p.circle(
+                camera.x,
+                camera.y,
+                cumulativeReach * camera.scale * 2
+              );
+            }
+
+            const crossSize = Math.min(10, camera.radius * 0.05);
+            p.stroke(218, 16, 88, 12);
+            p.line(camera.x - crossSize, camera.y, camera.x + crossSize, camera.y);
+            p.line(camera.x, camera.y - crossSize, camera.x, camera.y + crossSize);
+            p.pop();
+          }
+
+          function drawTrail() {
+            if (trail.length < 2) {
+              return;
+            }
+
+            const context = p.drawingContext;
+            const passes = [
+              { width: 15, alpha: 4.2, stride: 2 },
+              { width: 6.5, alpha: 9, stride: 1 },
+              { width: 1.65, alpha: 68, stride: 1 }
+            ];
+
+            context.save();
+            context.globalCompositeOperation = "lighter";
+            context.lineCap = "round";
+            context.lineJoin = "round";
+            p.noFill();
+
+            for (const pass of passes) {
+              p.strokeWeight(pass.width);
+              for (let index = pass.stride; index < trail.length; index += pass.stride) {
+                const previousIndex = Math.max(0, index - pass.stride);
+                const previous = worldToScreen(
+                  trail[previousIndex].x,
+                  trail[previousIndex].y
+                );
+                const current = worldToScreen(trail[index].x, trail[index].y);
+                const age = index / Math.max(1, trail.length - 1);
+                const fade = 0.08 + 0.92 * Math.pow(age, 0.72);
+                p.stroke(trail[index].hue, 88, 100, pass.alpha * fade);
+                p.line(previous.x, previous.y, current.x, current.y);
+              }
+            }
+
+            context.restore();
+          }
+
+          function drawRods(pivot, bobs) {
+            const context = p.drawingContext;
+            context.save();
+            context.shadowColor = "rgba(146, 181, 255, 0.26)";
+            context.shadowBlur = 8;
+
+            p.stroke(219, 18, 66, 24);
+            p.strokeWeight(5);
+            let anchor = pivot;
+            for (const bob of bobs) {
+              p.line(anchor.x, anchor.y, bob.x, bob.y);
+              anchor = bob;
+            }
+
+            p.stroke(216, 11, 93, 76);
+            p.strokeWeight(1.35);
+            anchor = pivot;
+            for (const bob of bobs) {
+              p.line(anchor.x, anchor.y, bob.x, bob.y);
+              anchor = bob;
+            }
+            context.restore();
+          }
+
+          function bobRadiusFor(index) {
+            const linkPixels = linkLengthAt(index) * camera.scale;
+            const baseRadius = Math.max(5.5, Math.min(15, linkPixels * 0.24));
+            return index === bobCount - 1
+              ? Math.min(18, baseRadius + 2)
+              : baseRadius;
+          }
+
+          function drawPivot(x, y) {
+            p.push();
+            p.noFill();
+            p.stroke(194, 72, 100, 34);
+            p.strokeWeight(1);
+            p.circle(x, y, 19);
+            p.noStroke();
+            p.fill(202, 18, 100, 100);
+            p.circle(x, y, 5.5);
+            p.pop();
+          }
+
+          function drawBob(x, y, radius, hue, label, selected) {
+            const canDrag = mode !== "running";
+            const reduced = prefersReducedMotion.matches;
+            const pulse = reduced
+              ? 0
+              : Math.sin(p.millis() * 0.0045) * Math.min(2.2, radius * 0.18);
+            const context = p.drawingContext;
+
+            if (canDrag) {
+              p.noFill();
+              p.stroke(hue, 76, 100, selected ? 33 : 18);
+              p.strokeWeight(selected ? 1.6 : 1);
+              p.circle(x, y, (radius + Math.max(5, radius * 0.62) + pulse) * 2);
+            }
+
+            context.save();
+            context.shadowColor = `hsla(${hue}, 100%, 68%, 0.86)`;
+            context.shadowBlur = radius * 1.35;
+            p.stroke(hue, 64, 100, 86);
+            p.strokeWeight(Math.max(1, Math.min(2, radius * 0.14)));
+            p.fill(hue, 68, 96, 100);
+            p.circle(x, y, radius * 2);
+            context.restore();
+
+            p.noStroke();
+            p.fill(229, 50, 8, 92);
+            p.textAlign(p.CENTER, p.CENTER);
+            p.textSize(Math.max(7, Math.min(11, radius * 0.72)));
+            p.textStyle(p.BOLD);
+            p.text(label, x, y + 0.5);
+            p.textStyle(p.NORMAL);
+          }
+
+          function updateCamera() {
+            const stageBounds = stage.getBoundingClientRect();
+            const instructionBounds = instructionPanel.getBoundingClientRect();
+            const dockBounds = controlDock.getBoundingClientRect();
+            const topInset = Math.max(
+              16,
+              instructionBounds.bottom - stageBounds.top + 14
+            );
+            const bottomInset = Math.min(
+              p.height * 0.48,
+              Math.max(82, p.height - (dockBounds.top - stageBounds.top) + 16)
+            );
+            const usableHeight = Math.max(90, p.height - topInset - bottomInset);
+            const widthRadius = Math.max(28, p.width / 2 - (p.width < 480 ? 20 : 32));
+            const heightRadius = Math.max(28, usableHeight / 2 - 10);
+
+            camera.x = p.width / 2;
+            camera.y = topInset + usableHeight / 2;
+            camera.radius = Math.min(widthRadius, heightRadius);
+            camera.scale = camera.radius / (bobCount * MAX_LINK_LENGTH);
+          }
+
+          function worldToScreen(x, y) {
+            return {
+              x: camera.x + x * camera.scale,
+              y: camera.y + y * camera.scale
+            };
+          }
+
+          function screenToWorld(x, y) {
+            return {
+              x: (x - camera.x) / camera.scale,
+              y: (y - camera.y) / camera.scale
+            };
+          }
+
+          function resizeCanvasToMount() {
+            if (!canvas) {
+              return;
+            }
+            const bounds = canvasMount.getBoundingClientRect();
+            const width = Math.max(1, Math.floor(bounds.width));
+            const height = Math.max(1, Math.floor(bounds.height));
+            if (width !== p.width || height !== p.height) {
+              p.resizeCanvas(width, height, true);
+            }
+            updateCamera();
+          }
+
+          function bindInteractions() {
+            canvas.elt.addEventListener("pointerdown", handlePointerDown);
+            canvas.elt.addEventListener("pointermove", handlePointerMove);
+            canvas.elt.addEventListener("pointerup", endDrag);
+            canvas.elt.addEventListener("pointercancel", endDrag);
+            canvas.elt.addEventListener("lostpointercapture", endDrag);
+            window.addEventListener("blur", () => endDrag());
+
+            bobCountSlider.addEventListener("input", (event) => {
+              configureBobCount(event.currentTarget.value);
+            });
+            startButton.addEventListener("click", startMotion);
+            stopButton.addEventListener("click", stopMotion);
+
+            window.addEventListener("keydown", (event) => {
+              if (event.key === "Backspace") {
+                event.preventDefault();
+                if (!event.repeat) {
+                  stopMotion();
+                }
+                return;
+              }
+
+              if (event.key === "Enter") {
+                event.preventDefault();
+                if (!event.repeat) {
+                  startMotion();
+                }
+              }
+            });
+          }
+
+          function pointerOnCanvas(event) {
+            const bounds = canvas.elt.getBoundingClientRect();
+            return {
+              x: ((event.clientX - bounds.left) / bounds.width) * p.width,
+              y: ((event.clientY - bounds.top) / bounds.height) * p.height
+            };
+          }
+
+          function handlePointerDown(event) {
+            if (mode === "running") {
+              return;
+            }
+
+            const pointer = pointerOnCanvas(event);
+            const positions = getPositions(motion);
+            let nearestIndex = -1;
+            let nearestDistance = Number.POSITIVE_INFINITY;
+
+            for (let index = 0; index < positions.length; index += 1) {
+              const bob = worldToScreen(positions[index].x, positions[index].y);
+              const distance = Math.hypot(pointer.x - bob.x, pointer.y - bob.y);
+              const hitRadius = Math.max(
+                p.width < 600 ? 24 : 22,
+                bobRadiusFor(index) + 12
+              );
+              if (distance <= hitRadius && distance <= nearestDistance) {
+                nearestIndex = index;
+                nearestDistance = distance;
+              }
+            }
+
+            if (nearestIndex < 0) {
+              return;
+            }
+
+            event.preventDefault();
+            dragIndex = nearestIndex;
+            selectedIndex = dragIndex;
+            activePointer = event.pointerId;
+            canvas.elt.setPointerCapture(event.pointerId);
+            document.body.classList.add("is-dragging");
+            updateDraggedBob(pointer);
+          }
+
+          function handlePointerMove(event) {
+            if (dragIndex < 0 || event.pointerId !== activePointer) {
+              return;
+            }
+            event.preventDefault();
+            updateDraggedBob(pointerOnCanvas(event));
+          }
+
+          function updateDraggedBob(pointer) {
+            const world = screenToWorld(pointer.x, pointer.y);
+            const positions = getPositions(motion);
+            const anchor =
+              dragIndex === 0
+                ? { x: 0, y: 0 }
+                : positions[dragIndex - 1];
+            const deltaX = world.x - anchor.x;
+            const deltaY = world.y - anchor.y;
+            const distance = Math.hypot(deltaX, deltaY);
+
+            if (distance > 1e-5) {
+              motion[dragIndex] = Math.atan2(deltaX, deltaY);
+              linkLengthMemory[dragIndex] = Math.max(
+                MIN_LINK_LENGTH,
+                Math.min(MAX_LINK_LENGTH, distance)
+              );
+            }
+            angleMemory[dragIndex] = motion[dragIndex];
+            zeroVelocities();
+            trail = [];
+          }
+
+          function endDrag(event) {
+            if (event && activePointer !== null && event.pointerId !== activePointer) {
+              return;
+            }
+
+            if (
+              canvas &&
+              activePointer !== null &&
+              canvas.elt.hasPointerCapture(activePointer)
+            ) {
+              canvas.elt.releasePointerCapture(activePointer);
+            }
+
+            dragIndex = -1;
+            activePointer = null;
+            document.body.classList.remove("is-dragging");
+          }
+
+          function wrapAngle(angle) {
+            return Math.atan2(Math.sin(angle), Math.cos(angle));
+          }
+
+          function makeStars(count) {
+            let seed = 0x6d2b79f5;
+            const random = () => {
+              seed += 0x6d2b79f5;
+              let value = seed;
+              value = Math.imul(value ^ (value >>> 15), value | 1);
+              value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+              return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+            };
+
+            return Array.from({ length: count }, () => ({
+              u: random(),
+              v: random(),
+              size: 0.45 + random() * 1.2,
+              alpha: 2.2 + random() * 7
+            }));
+          }
+        };
+
+        new window.p5(sketch, canvasMount);
+      }
+    })();
+  </script>
+</body>
+</html>
